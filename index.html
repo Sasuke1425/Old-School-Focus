@@ -1,0 +1,1889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>aarav.focus() — AIR 1 Retro OS</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['"Space Grotesk"', 'Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #0EA5E9;
+      background-image:
+        linear-gradient(135deg, #2563EB 0%, #06B6D4 48%, #10B981 100%);
+      background-attachment: fixed;
+      color: #1E1B4B;
+      position: relative;
+    }
+    /* Subtle nostalgic retro grid overlay on top of the vibrant desktop */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+      background-size: 28px 28px;
+      z-index: 0;
+    }
+    header, main, #breakOverlay, #realityModal, #examDateModal, #goalModal, #toast {
+      position: relative;
+      z-index: 1;
+    }
+    #breakOverlay, #realityModal, #examDateModal, #goalModal { position: fixed; z-index: 50; }
+    #toast { position: fixed; z-index: 60; }
+
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .display { font-family: 'Space Grotesk', Inter, sans-serif; }
+
+    /* Retro OS Chunky Window Styling */
+    .retro-window {
+      border: 3px solid #1E1B4B;
+      box-shadow: 6px 6px 0px #1E1B4B;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .retro-box {
+      border: 2.5px solid #1E1B4B;
+      box-shadow: 3px 3px 0px #1E1B4B;
+      border-radius: 12px;
+    }
+    .retro-btn {
+      border: 2.5px solid #1E1B4B;
+      box-shadow: 3px 3px 0px #1E1B4B;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+    }
+    .retro-btn:hover:not(:disabled) {
+      filter: brightness(1.05);
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0px #1E1B4B;
+    }
+    .retro-btn:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px #1E1B4B;
+    }
+
+    /* Classic Retro CRT / Arcade Timer Screen */
+    .crt-screen {
+      background: linear-gradient(180deg, #1E1B4B 0%, #312E81 100%);
+      border: 3px solid #1E1B4B;
+      box-shadow: inset 0 4px 18px rgba(0, 0, 0, 0.45), 4px 4px 0px #F59E0B;
+      position: relative;
+    }
+    .crt-screen::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.04) 0px,
+        rgba(255, 255, 255, 0.04) 2px,
+        transparent 2px,
+        transparent 4px
+      );
+      border-radius: 12px;
+    }
+
+    /* Candy-striped retro progress bars */
+    .retro-stripe-orange {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        #F97316,
+        #F97316 10px,
+        #FBBF24 10px,
+        #FBBF24 20px
+      );
+    }
+    .retro-stripe-purple {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        #7C3AED,
+        #7C3AED 10px,
+        #EC4899 10px,
+        #EC4899 20px
+      );
+    }
+    .retro-stripe-rainbow {
+      background: linear-gradient(90deg, #F59E0B 0%, #10B981 35%, #06B6D4 70%, #EC4899 100%);
+    }
+
+    .syntax-kw { color: #BE185D; font-weight: 800; }
+    .syntax-fn { color: #1D4ED8; font-weight: 800; }
+    .syntax-cm { color: #0F766E; font-weight: 600; }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #FEF3C7; border-left: 2px solid #1E1B4B; }
+    ::-webkit-scrollbar-thumb { background: #EC4899; border: 2px solid #1E1B4B; border-radius: 9999px; }
+
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.18); opacity: 0.7; }
+    }
+    .dot-pulse { animation: pulseSoft 1.4s ease-in-out infinite; }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-in { animation: slideUp 0.2s ease-out forwards; }
+
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .shake { animation: shakeX 0.36s ease-in-out; }
+
+    /* Vibrant Retro Rainbow Heatmap */
+    .heat-cell {
+      width: 13px;
+      height: 13px;
+      border-radius: 4px;
+      border: 1.5px solid #1E1B4B;
+      transition: transform 0.12s ease;
+    }
+    .heat-cell:hover {
+      transform: scale(1.35);
+      z-index: 10;
+      position: relative;
+    }
+    .heat-0 { background: #FEF9C3; }
+    .heat-1 { background: #4ADE80; }
+    .heat-2 { background: #22D3EE; }
+    .heat-3 { background: #A855F7; }
+    .heat-4 { background: #EC4899; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP RETRO OS TASKBAR -->
+  <header class="sticky top-0 z-30 bg-[#FDE047] border-b-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="hidden sm:flex items-center gap-1.5 bg-[#1E1B4B] px-2.5 py-1.5 rounded-lg" aria-hidden="true">
+        <span class="w-3 h-3 rounded-full bg-[#FB7185] border border-white/40"></span>
+        <span class="w-3 h-3 rounded-full bg-[#FBBF24] border border-white/40"></span>
+        <span class="w-3 h-3 rounded-full bg-[#34D399] border border-white/40"></span>
+      </div>
+      <div class="mono font-extrabold text-sm sm:text-base tracking-tight flex items-center gap-0.5 bg-[#FFFBEB] px-3 py-1 rounded-lg border-2 border-[#1E1B4B] shadow-[2px_2px_0_#1E1B4B] truncate">
+        <span class="text-[#2563EB]">aarav</span><span class="text-[#1E1B4B]">.</span><span class="text-[#DB2777]">focus</span><span class="text-[#059669]">()</span>
+      </div>
+      <span id="rankBadge" class="hidden xl:inline-flex items-center gap-1.5 mono text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-[#A7F3D0] text-[#064E3B] border-2 border-[#1E1B4B] shadow-[2px_2px_0_#1E1B4B]">
+        <span>★</span>
+        <span id="rankLabel">LVL 1 · COMPILE_ROOKIE</span>
+      </span>
+    </div>
+
+    <!-- CLASS MODE SWITCHER -->
+    <div id="classSwitcher" class="flex items-center bg-[#FFFBEB] p-1 rounded-xl border-2 border-[#1E1B4B] shadow-[2px_2px_0_#1E1B4B] gap-1 shrink-0" role="tablist" aria-label="Class Mode">
+      <button data-class="10" class="class-tab mono text-xs font-extrabold px-2.5 py-1 rounded-lg transition-all">Class 10</button>
+      <button data-class="11" class="class-tab mono text-xs font-extrabold px-2.5 py-1 rounded-lg transition-all">Class 11 PCM</button>
+      <button data-class="12" class="class-tab mono text-xs font-extrabold px-2.5 py-1 rounded-lg transition-all">Class 12 PCM</button>
+    </div>
+
+    <!-- RIGHT STATUS STICKERS & DISKETTE BACKUP -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="editExamDateBtn" title="Click to edit target exam date" class="retro-btn hidden sm:flex items-center gap-1.5 mono text-xs font-extrabold px-2.5 py-1.5 rounded-lg bg-[#F472B6] text-[#1E1B4B]">
+        <span>🎯</span>
+        <span id="headerCountdown">--d left</span>
+      </button>
+      <div class="hidden lg:flex items-center gap-1 mono text-xs font-extrabold px-2.5 py-1.5 rounded-lg bg-[#FB923C] text-[#1E1B4B] border-2 border-[#1E1B4B] shadow-[2px_2px_0_#1E1B4B]" title="Current daily streak">
+        <span>🔥</span>
+        <span id="headerStreak">0d</span>
+      </div>
+      <button id="exportBtn" title="Export JSON backup" class="retro-btn mono text-xs font-extrabold px-2.5 py-1.5 rounded-lg bg-[#38BDF8] text-[#1E1B4B]">
+        💾 export
+      </button>
+      <label for="importFileInput" title="Import JSON backup" class="retro-btn mono text-xs font-extrabold px-2.5 py-1.5 rounded-lg bg-[#4ADE80] text-[#1E1B4B] cursor-pointer">
+        📂 import
+      </label>
+      <input id="importFileInput" type="file" accept="application/json" class="hidden" />
+    </div>
+  </header>
+
+  <!-- MAIN RETRO DESKTOP WORKSPACE -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 lg:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- LEFT / CENTER FOCUS WINDOW (8 cols on lg) -->
+    <section class="lg:col-span-8 flex flex-col gap-6">
+
+      <!-- HERO RETRO IDE WINDOW -->
+      <div class="retro-window bg-[#FFFBEB]">
+        <!-- Classic Royal Blue Retro Window Title Bar -->
+        <div class="px-4 py-2.5 bg-gradient-to-r from-[#2563EB] via-[#4F46E5] to-[#7C3AED] border-b-[3px] border-[#1E1B4B] flex flex-wrap items-center justify-between gap-2 text-white">
+          <div class="mono text-xs flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-md bg-[#FDE047] text-[#1E1B4B] border-2 border-[#1E1B4B] font-extrabold shadow-[2px_2px_0_#1E1B4B]">focus_engine.ts</span>
+            <span id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-extrabold bg-[#E0F2FE] text-[#1E1B4B] border-2 border-[#1E1B4B]">
+              <span id="statusDot" class="w-2 h-2 rounded-full bg-[#1E1B4B]"></span>
+              <span id="statusText">IDLE</span>
+            </span>
+            <span id="xpPill" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-extrabold bg-[#FBBF24] text-[#1E1B4B] border-2 border-[#1E1B4B]">
+              ⚡ <span id="xpValue">0 XP</span>
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="preview45Btn" class="retro-btn mono text-[11px] font-extrabold px-2.5 py-1 rounded-lg text-[#1E1B4B] bg-[#FDBA74]" title="Preview the 45-min Chess/Cube break overlay">
+              test_45m()
+            </button>
+            <button id="preview90Btn" class="retro-btn mono text-[11px] font-extrabold px-2.5 py-1 rounded-lg text-[#1E1B4B] bg-[#E9D5FF]" title="Preview the 90-min Stand-Up break overlay">
+              test_90m()
+            </button>
+          </div>
+        </div>
+
+        <!-- IDE BODY WITH COLOURFUL MINT GUTTER -->
+        <div class="flex">
+          <div class="hidden sm:flex flex-col items-end select-none px-3 py-5 bg-[#CCFBF1] border-r-[2.5px] border-[#1E1B4B] mono text-[11px] leading-6 text-[#0F766E] font-extrabold" aria-hidden="true">
+            <span>01</span><span>02</span><span>03</span><span>04</span><span>05</span><span>06</span>
+            <span>07</span><span>08</span><span>09</span><span>10</span><span>11</span><span>12</span>
+            <span>13</span><span>14</span><span>15</span><span>16</span><span>17</span>
+          </div>
+
+          <div class="flex-1 p-4 sm:p-5 flex flex-col gap-4 min-w-0">
+            <!-- MICRO-TASK GATE (Sky-Cyan Retro Card) -->
+            <div id="microGateBox" class="retro-box bg-[#E0F2FE] p-3.5 flex flex-col gap-2.5 transition-all">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="microTaskInput" class="mono text-xs font-extrabold text-[#1E1B4B]">
+                  <span class="syntax-kw">const</span> <span class="syntax-fn">firstStep</span> = <span class="syntax-cm">// 1 tiny step to fire up!</span>
+                </label>
+                <div id="activeSubjectPills" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <input
+                id="microTaskInput"
+                type="text"
+                placeholder='e.g. "Solve 2 NCERT Exemplar Qs" or "Read page 42 formulas"'
+                class="w-full mono text-sm font-semibold bg-[#FFFBEB] border-2 border-[#1E1B4B] rounded-lg px-3.5 py-2 text-[#1E1B4B] placeholder:text-slate-500 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#EC4899] transition-all"
+              />
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div id="microErrorMsg" class="hidden mono text-[11px] font-extrabold px-2 py-0.5 rounded bg-[#FECDD3] text-[#9F1239] border border-[#9F1239]">
+                  SyntaxError: firstStep cannot be empty — write 1 tiny step or pick a quick-starter!
+                </div>
+                <div id="quickStarters" class="flex flex-wrap items-center gap-1.5">
+                  <span class="mono text-[10px] font-extrabold text-[#0369A1]">quick_fill:</span>
+                  <button type="button" data-fill="Solve 2 NCERT Qs" class="quick-fill-btn mono text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-[#FDE047] border-2 border-[#1E1B4B] text-[#1E1B4B] hover:bg-[#FACC15] transition-colors">"Solve 2 NCERT Qs"</button>
+                  <button type="button" data-fill="Revise 1 page of formulas" class="quick-fill-btn mono text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-[#86EFAC] border-2 border-[#1E1B4B] text-[#1E1B4B] hover:bg-[#4ADE80] transition-colors">"Revise 1 page"</button>
+                  <button type="button" data-fill="Do 5 rapid MCQs" class="quick-fill-btn mono text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-[#F9A8D4] border-2 border-[#1E1B4B] text-[#1E1B4B] hover:bg-[#F472B6] transition-colors">"5 rapid MCQs"</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- RETRO CRT / ARCADE TIMER CONSOLE -->
+            <div class="crt-screen rounded-2xl px-5 py-5 flex flex-col items-center justify-center gap-2">
+              <div id="modeCaption" class="mono text-xs font-extrabold uppercase tracking-[0.2em] text-[#38BDF8]">
+                READY_TO_COMPILE
+              </div>
+              <div id="timerDisplay" class="mono text-6xl sm:text-7xl lg:text-[5.25rem] font-extrabold tracking-tight tabular-nums text-[#A3E635] drop-shadow-[0_0_16px_rgba(163,230,53,0.45)] leading-none select-none transition-colors">
+                00:00
+              </div>
+
+              <!-- Ignition 2-min live progress bar -->
+              <div id="ignitionProgressWrap" class="hidden w-full max-w-sm mt-2 flex flex-col gap-1">
+                <div class="w-full h-3 rounded-full bg-[#312E81] border-2 border-[#FDE047] overflow-hidden">
+                  <div id="ignitionProgressBar" class="h-full retro-stripe-orange rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div class="mono text-[10px] text-center text-[#FDE047] font-bold">survive 2 mins → auto-switches to deep focus!</div>
+              </div>
+
+              <div id="activeTaskBanner" class="hidden mt-1.5 mono text-xs font-extrabold px-3 py-1 rounded-full bg-[#FDE047] text-[#1E1B4B] border-2 border-[#1E1B4B] max-w-full truncate"></div>
+            </div>
+
+            <!-- DUAL COLOURFUL REMINDER BARS (45m + 90m) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div class="retro-box p-3 bg-[#FFEDD5] flex flex-col gap-2">
+                <div class="flex items-center justify-between mono text-[11px] font-extrabold">
+                  <span class="text-[#9A3412] flex items-center gap-1.5"><span>♟</span><span>chess_or_cube(45m)</span></span>
+                  <span id="rem45Label" class="text-[#C2410C] bg-[#FFFBEB] px-1.5 py-0.5 rounded border border-[#1E1B4B] tabular-nums">45:00 left</span>
+                </div>
+                <div class="w-full h-3.5 rounded-full bg-[#FFFBEB] border-2 border-[#1E1B4B] overflow-hidden">
+                  <div id="rem45Bar" class="h-full retro-stripe-orange transition-all duration-300" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <div class="retro-box p-3 bg-[#F3E8FF] flex flex-col gap-2">
+                <div class="flex items-center justify-between mono text-[11px] font-extrabold">
+                  <span class="text-[#5B21B6] flex items-center gap-1.5"><span>🧍</span><span>stand_up_screen(90m)</span></span>
+                  <span id="rem90Label" class="text-[#6D28D9] bg-[#FFFBEB] px-1.5 py-0.5 rounded border border-[#1E1B4B] tabular-nums">90:00 left</span>
+                </div>
+                <div class="w-full h-3.5 rounded-full bg-[#FFFBEB] border-2 border-[#1E1B4B] overflow-hidden">
+                  <div id="rem90Bar" class="h-full retro-stripe-purple transition-all duration-300" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- JUICY 3D RETRO ACTION BUTTONS -->
+            <div class="flex flex-wrap items-center justify-center gap-3 pt-0.5">
+              <button id="startIgnitionBtn" class="retro-btn mono text-sm font-extrabold px-6 py-3 rounded-xl bg-gradient-to-r from-[#FF6B35] to-[#EC4899] text-white flex items-center gap-2">
+                <span>▶</span>
+                <span>Start 2-Min Ignition</span>
+              </button>
+              <button id="startDirectBtn" class="retro-btn mono text-sm font-extrabold px-6 py-3 rounded-xl bg-[#2563EB] text-white flex items-center gap-2">
+                <span>⚡</span>
+                <span>Jump Straight In</span>
+              </button>
+              <button id="pauseResumeBtn" class="hidden retro-btn mono text-sm font-extrabold px-6 py-3 rounded-xl bg-[#FDE047] text-[#1E1B4B]">
+                Pause
+              </button>
+              <button id="endSessionBtn" class="hidden retro-btn mono text-sm font-extrabold px-5 py-3 rounded-xl bg-[#FB7185] text-white">
+                End Session
+              </button>
+            </div>
+
+            <!-- RETRO SYNTHESIZER AUDIO & BREAK CONFIG BAR -->
+            <div class="retro-box bg-[#FEF3C7] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="mono text-[#1E1B4B] font-extrabold">🎵 synth:</span>
+                <div id="audioModeGroup" class="flex items-center bg-[#FFFBEB] rounded-lg p-0.5 border-2 border-[#1E1B4B] gap-0.5">
+                  <button data-audio="off" class="audio-btn mono px-2 py-1 rounded-md font-extrabold">Off</button>
+                  <button data-audio="brown" class="audio-btn mono px-2 py-1 rounded-md font-extrabold">Brown</button>
+                  <button data-audio="rain" class="audio-btn mono px-2 py-1 rounded-md font-extrabold">Rain</button>
+                  <button data-audio="hum" class="audio-btn mono px-2 py-1 rounded-md font-extrabold">Lo-Fi</button>
+                </div>
+                <input id="audioVolume" type="range" min="0" max="1" step="0.05" value="0.35" class="w-16 accent-[#EC4899] cursor-pointer" title="Ambient sound volume" />
+                <button id="testChimeBtn" class="retro-btn mono px-2.5 py-1 rounded-lg bg-[#67E8F9] text-[#1E1B4B] font-extrabold" title="Test chime tone">
+                  chime()
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="flex items-center gap-1.5 mono text-[#1E1B4B] font-extrabold">
+                  <span class="text-[#C2410C]">45m→</span>
+                  <select id="break45Select" class="bg-[#FFFBEB] border-2 border-[#1E1B4B] rounded-lg px-1.5 py-1 mono text-xs font-extrabold text-[#1E1B4B] focus:outline-none">
+                    <option value="1">1m</option>
+                    <option value="2">2m</option>
+                    <option value="3">3m</option>
+                  </select>
+                </label>
+                <label class="flex items-center gap-1.5 mono text-[#1E1B4B] font-extrabold">
+                  <span class="text-[#6D28D9]">90m→</span>
+                  <input id="break90Input" type="number" min="1" max="30" value="5" class="w-14 bg-[#FFFBEB] border-2 border-[#1E1B4B] rounded-lg px-2 py-1 mono text-xs font-extrabold text-[#1E1B4B] text-center focus:outline-none" />
+                  <span>m</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RETRO TERMINAL CONSOLE BAR -->
+        <div class="px-4 py-2.5 bg-[#1E1B4B] text-[#E0F2FE] border-t-[3px] border-[#1E1B4B] flex flex-wrap items-center justify-between gap-2 mono text-[11px]">
+          <div class="flex items-center gap-2 min-w-0 truncate">
+            <span class="text-[#4ADE80] font-extrabold">C:\AARAV&gt;</span>
+            <span id="consoleLog" class="truncate text-[#FDE047] font-semibold">AIR_1_OS booted — write firstStep &amp; hit Ignition!</span>
+          </div>
+          <div class="hidden sm:flex items-center gap-3 shrink-0">
+            <span class="text-[#CBD5E1]"><kbd class="px-1.5 py-0.5 rounded bg-[#EC4899] text-white font-bold text-[10px]">Space</kbd> pause</span>
+            <span id="statusBarBranch" class="text-[#38BDF8] font-extrabold">branch: class-10</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- RETRO COMMIT HEATMAP WINDOW (commit_log.exe) -->
+      <div class="retro-window bg-[#ECFDF5]">
+        <div class="px-4 py-2 bg-[#10B981] border-b-[3px] border-[#1E1B4B] flex flex-wrap items-center justify-between gap-2">
+          <div class="mono text-xs font-extrabold text-[#1E1B4B] flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-[#FDE047] border-2 border-[#1E1B4B]">commit_log.exe</span>
+            <span class="text-white drop-shadow-[1px_1px_0_#1E1B4B]">12-Week Rainbow Grid</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 mono text-xs font-extrabold">
+            <button id="editGoalBtn" title="Click to change daily focus goal" class="px-2 py-0.5 rounded-md bg-[#FFFBEB] text-[#1E1B4B] border-2 border-[#1E1B4B] hover:bg-[#FDE047] transition-colors">
+              today: <strong id="statTodayMins" class="text-[#059669]">0m</strong> / <span id="statGoalMins" class="underline decoration-dotted">120m</span>
+            </button>
+            <span class="px-2 py-0.5 rounded-md bg-[#FFEDD5] text-[#9A3412] border-2 border-[#1E1B4B]">🔥 <strong id="statStreak">0d</strong></span>
+            <span class="px-2 py-0.5 rounded-md bg-[#E0F2FE] text-[#1D4ED8] border-2 border-[#1E1B4B]">commits: <strong id="statCommits">0</strong></span>
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5 flex flex-col gap-3.5">
+          <!-- Rainbow Daily Goal Bar -->
+          <div class="w-full h-3 rounded-full bg-[#FFFBEB] border-2 border-[#1E1B4B] overflow-hidden">
+            <div id="dailyGoalBar" class="h-full retro-stripe-rainbow transition-all duration-500" style="width: 0%"></div>
+          </div>
+
+          <div class="overflow-x-auto pb-1">
+            <div id="heatmapGrid" class="inline-grid grid-flow-col grid-rows-7 gap-1.5 min-w-max"></div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 mono text-[11px] font-bold text-[#065F46]">
+            <span id="heatmapTooltip" class="truncate">hover any tile to inspect daily focus commits</span>
+            <div class="flex items-center gap-1.5">
+              <span>less</span>
+              <span class="heat-cell heat-0 inline-block"></span>
+              <span class="heat-cell heat-1 inline-block"></span>
+              <span class="heat-cell heat-2 inline-block"></span>
+              <span class="heat-cell heat-3 inline-block"></span>
+              <span class="heat-cell heat-4 inline-block"></span>
+              <span>more</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- RIGHT SIDEBAR RETRO EXPLORER WINDOW (4 cols on lg) -->
+    <aside class="lg:col-span-4 retro-window bg-[#FDF2F8] flex flex-col max-h-[780px]">
+      <!-- Hot Pink Title Bar -->
+      <div class="px-4 py-2 bg-gradient-to-r from-[#EC4899] to-[#F97316] border-b-[3px] border-[#1E1B4B] flex items-center justify-between">
+        <span class="mono text-xs font-extrabold text-white drop-shadow-[1px_1px_0_#1E1B4B]">📁 workspace_explorer.ide</span>
+        <span class="mono text-[10px] font-extrabold px-2 py-0.5 rounded bg-[#FDE047] text-[#1E1B4B] border-2 border-[#1E1B4B]">3 FILES</span>
+      </div>
+
+      <!-- Colourful Folder Tabs -->
+      <div class="grid grid-cols-3 border-b-[3px] border-[#1E1B4B] bg-[#FCE7F3] p-1.5 gap-1.5">
+        <button data-side="queue" class="side-tab mono text-[11px] font-extrabold py-2 rounded-lg transition-all">queue.todo</button>
+        <button data-side="syllabus" class="side-tab mono text-[11px] font-extrabold py-2 rounded-lg transition-all">syllabus.md</button>
+        <button data-side="subjects" class="side-tab mono text-[11px] font-extrabold py-2 rounded-lg transition-all">subjects.json</button>
+      </div>
+
+      <!-- TAB 1: DAILY TASK QUEUE -->
+      <div id="panelQueue" class="side-panel p-4 flex flex-col gap-3 flex-1 overflow-hidden bg-[#EFF6FF]">
+        <form id="addTaskForm" class="flex flex-col gap-2 pb-3 border-b-2 border-dashed border-[#93C5FD]">
+          <input
+            id="newTaskInput"
+            type="text"
+            placeholder="add task to queue..."
+            class="w-full mono text-xs font-semibold bg-[#FFFBEB] border-2 border-[#1E1B4B] rounded-lg px-3 py-2 focus:outline-none focus:bg-white"
+          />
+          <div class="flex items-center gap-2">
+            <select id="newTaskSubject" class="flex-1 mono text-xs font-bold bg-[#FFFBEB] border-2 border-[#1E1B4B] rounded-lg px-2.5 py-1.5 focus:outline-none"></select>
+            <button type="submit" class="retro-btn mono text-xs font-extrabold px-3.5 py-1.5 rounded-lg bg-[#2563EB] text-white">
+              + add
+            </button>
+          </div>
+        </form>
+        <div id="taskList" class="flex-1 overflow-y-auto flex flex-col gap-2.5 pr-1"></div>
+      </div>
+
+      <!-- TAB 2: SYLLABUS / CHAPTER CHECKLIST -->
+      <div id="panelSyllabus" class="side-panel hidden p-4 flex flex-col gap-3 flex-1 overflow-hidden bg-[#ECFDF5]">
+        <div class="flex flex-col gap-2 pb-3 border-b-2 border-dashed border-[#6EE7B7]">
+          <div class="flex items-center justify-between mono text-[11px] font-extrabold">
+            <span id="syllabusClassLabel" class="text-[#065F46]">Class 10 progress</span>
+            <span id="syllabusPctLabel" class="px-2 py-0.5 rounded bg-[#FDE047] text-[#1E1B4B] border border-[#1E1B4B]">0%</span>
+          </div>
+          <div class="w-full h-3 rounded-full bg-[#FFFBEB] border-2 border-[#1E1B4B] overflow-hidden">
+            <div id="syllabusProgressBar" class="h-full retro-stripe-rainbow transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <form id="addChapterForm" class="flex flex-col gap-2 pt-1">
+            <div class="flex gap-1.5">
+              <input id="newChapterInput" type="text" placeholder="add chapter / topic..." class="flex-1 mono text-xs font-semibold bg-[#FFFBEB] border-2 border-[#1E1B4B] rounded-lg px-3 py-1.5 focus:outline-none focus:bg-white" />
+              <button type="submit" class="retro-btn mono text-xs font-extrabold px-3 py-1.5 rounded-lg bg-[#10B981] text-white">+</button>
+            </div>
+            <select id="newChapterSubject" class="w-full mono text-xs font-bold bg-[#FFFBEB] border-2 border-[#1E1B4B] rounded-lg px-2.5 py-1.5 focus:outline-none"></select>
+          </form>
+        </div>
+        <div id="chapterList" class="flex-1 overflow-y-auto flex flex-col gap-2 pr-1"></div>
+      </div>
+
+      <!-- TAB 3: CUSTOM SUBJECTS -->
+      <div id="panelSubjects" class="side-panel hidden p-4 flex flex-col gap-3 flex-1 overflow-hidden bg-[#FAF5FF]">
+        <form id="addSubjectForm" class="flex flex-col gap-2.5 pb-3 border-b-2 border-dashed border-[#D8B4FE]">
+          <label class="mono text-[11px] text-[#6B21A8] font-extrabold">// add subject to current class</label>
+          <input id="newSubjectName" type="text" placeholder="subject name (e.g. Organic Chem)" class="w-full mono text-xs font-semibold bg-[#FFFBEB] border-2 border-[#1E1B4B] rounded-lg px-3 py-2 focus:outline-none focus:bg-white" />
+          <div class="flex items-center justify-between gap-2">
+            <div id="colorPalettePicker" class="flex items-center gap-1.5 flex-wrap"></div>
+            <button type="submit" class="retro-btn mono text-xs font-extrabold px-3.5 py-1.5 rounded-lg bg-[#7C3AED] text-white shrink-0">
+              + save
+            </button>
+          </div>
+        </form>
+        <div id="subjectManagerList" class="flex-1 overflow-y-auto flex flex-col gap-2 pr-1"></div>
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- STRICT LOCK-IN RETRO POPUP BREAK OVERLAY (45m & 90m) -->
+  <div id="breakOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+    <div id="breakCard" class="retro-window w-full max-w-lg bg-[#FFFBEB] animate-in">
+      <div id="breakWindowBar" class="px-4 py-2.5 border-b-[3px] border-[#1E1B4B] flex items-center justify-between">
+        <span id="breakCodeLabel" class="mono text-xs font-extrabold text-white drop-shadow-[1px_1px_0_#1E1B4B]"></span>
+        <span class="mono text-[10px] font-extrabold px-2 py-0.5 rounded bg-[#FDE047] text-[#1E1B4B] border-2 border-[#1E1B4B]">LOCK_IN</span>
+      </div>
+
+      <div class="p-6 sm:p-8 flex flex-col items-center text-center gap-4">
+        <h2 id="breakTitle" class="display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1E1B4B]"></h2>
+        <p id="breakDesc" class="text-sm font-medium text-slate-700 max-w-sm leading-relaxed"></p>
+
+        <div class="crt-screen w-full rounded-2xl py-4 px-6 flex items-center justify-center">
+          <div id="breakTimerDisplay" class="mono text-6xl sm:text-7xl font-extrabold tabular-nums tracking-tight leading-none text-[#FDE047]">
+            02:00
+          </div>
+        </div>
+
+        <div class="w-full h-3.5 rounded-full bg-white border-2 border-[#1E1B4B] overflow-hidden">
+          <div id="breakProgressBar" class="h-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <div id="standupChecklist" class="hidden w-full bg-[#F3E8FF] rounded-xl border-2 border-[#1E1B4B] p-3.5 text-left flex flex-col gap-2">
+          <label class="flex items-center gap-2.5 text-xs font-bold text-[#4C1D95] cursor-pointer">
+            <input type="checkbox" class="standup-chk accent-[#7C3AED] w-4 h-4 rounded" />
+            <span>Stand up &amp; stretch shoulders / back</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-xs font-bold text-[#4C1D95] cursor-pointer">
+            <input type="checkbox" class="standup-chk accent-[#7C3AED] w-4 h-4 rounded" />
+            <span>Look 20 ft away to rest eyes</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-xs font-bold text-[#4C1D95] cursor-pointer">
+            <input type="checkbox" class="standup-chk accent-[#7C3AED] w-4 h-4 rounded" />
+            <span>Drink a sip of water</span>
+          </label>
+        </div>
+
+        <div id="chessCubeChips" class="hidden flex items-center justify-center gap-2.5 flex-wrap">
+          <span class="mono text-xs font-extrabold px-3 py-1.5 rounded-lg bg-[#FED7AA] text-[#9A3412] border-2 border-[#1E1B4B]">♟ 1-min Bullet Chess</span>
+          <span class="mono text-xs font-extrabold px-3 py-1.5 rounded-lg bg-[#FEF08A] text-[#854D0E] border-2 border-[#1E1B4B]">🧊 Rubik's Cube Solve</span>
+        </div>
+
+        <button id="doneBreakBtn" disabled class="retro-btn w-full mono text-sm font-extrabold py-3.5 rounded-xl text-white disabled:opacity-45 disabled:cursor-not-allowed">
+          Locked — Finish Break First
+        </button>
+
+        <div class="flex items-center justify-between w-full pt-1">
+          <span id="breakLockNote" class="mono text-[11px] font-bold text-slate-600">strict_lock_in: active</span>
+          <button id="overrideBreakBtn" type="button" class="mono text-[11px] font-bold text-rose-600 hover:text-rose-800 underline decoration-dotted transition-colors">
+            force_skip()
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AIR 1 REALITY CHECK RETRO DIALOG -->
+  <div id="realityModal" class="hidden fixed inset-0 z-50 bg-[#1E1B4B]/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="retro-window w-full max-w-md bg-[#FFFBEB] animate-in">
+      <div class="px-4 py-2.5 bg-[#EC4899] border-b-[3px] border-[#1E1B4B] flex items-center justify-between">
+        <span class="mono text-xs font-extrabold text-white drop-shadow-[1px_1px_0_#1E1B4B]">⚠️ AIR_1_REALITY_CHECK.exe</span>
+        <span id="modalCountdownBadge" class="mono text-xs font-extrabold px-2 py-0.5 rounded bg-[#FDE047] text-[#1E1B4B] border-2 border-[#1E1B4B]">--d left</span>
+      </div>
+
+      <div class="p-6 flex flex-col gap-4">
+        <div class="flex flex-col gap-1.5">
+          <h3 class="display text-xl font-extrabold text-[#1E1B4B]">Wait — why quit early?</h3>
+          <p id="realityQuote" class="text-sm font-semibold text-slate-700 leading-relaxed"></p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 mono text-xs">
+          <div class="retro-box p-3 bg-[#E0F2FE]">
+            <div class="text-[#0369A1] font-bold">session_so_far</div>
+            <div id="modalSessionTime" class="text-base font-extrabold text-[#1E1B4B] mt-0.5">00:00</div>
+          </div>
+          <div class="retro-box p-3 bg-[#FFEDD5]">
+            <div class="text-[#C2410C] font-bold">current_streak</div>
+            <div id="modalStreakVal" class="text-base font-extrabold text-[#1E1B4B] mt-0.5">0 days</div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          <button id="keepGoingBtn" class="retro-btn w-full mono text-sm font-extrabold py-3 rounded-xl bg-[#10B981] text-white">
+            Keep Going (Commit It)
+          </button>
+          <button id="confirmQuitBtn" class="retro-btn w-full mono text-xs font-extrabold py-2.5 rounded-xl bg-[#FECDD3] text-[#9F1239]">
+            End &amp; Log Session Anyway
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT EXAM DATE MODAL -->
+  <div id="examDateModal" class="hidden fixed inset-0 z-50 bg-[#1E1B4B]/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="retro-window w-full max-w-sm bg-[#FFFBEB] animate-in">
+      <div class="px-4 py-2 bg-[#F472B6] border-b-[3px] border-[#1E1B4B] mono text-xs font-extrabold text-[#1E1B4B]">
+        📅 set_target_exam_date()
+      </div>
+      <div class="p-5 flex flex-col gap-4">
+        <div class="flex flex-col gap-1.5">
+          <label for="examDateInput" id="examDateLabel" class="text-sm font-extrabold text-[#1E1B4B]">Target Date for Class 10</label>
+          <input id="examDateInput" type="date" class="mono text-sm font-bold bg-white border-2 border-[#1E1B4B] rounded-lg px-3 py-2 focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button id="cancelExamDateBtn" class="retro-btn mono text-xs font-extrabold px-3 py-2 rounded-lg bg-[#E2E8F0] text-[#1E1B4B]">cancel</button>
+          <button id="saveExamDateBtn" class="retro-btn mono text-xs font-extrabold px-4 py-2 rounded-lg bg-[#2563EB] text-white">save()</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT DAILY GOAL MODAL -->
+  <div id="goalModal" class="hidden fixed inset-0 z-50 bg-[#1E1B4B]/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="retro-window w-full max-w-sm bg-[#FFFBEB] animate-in">
+      <div class="px-4 py-2 bg-[#34D399] border-b-[3px] border-[#1E1B4B] mono text-xs font-extrabold text-[#1E1B4B]">
+        🎯 set_daily_goal_minutes()
+      </div>
+      <div class="p-5 flex flex-col gap-4">
+        <div class="flex flex-col gap-1.5">
+          <label for="goalMinsInput" class="text-sm font-extrabold text-[#1E1B4B]">Daily Focus Target (minutes)</label>
+          <input id="goalMinsInput" type="number" min="15" max="720" step="15" class="mono text-sm font-bold bg-white border-2 border-[#1E1B4B] rounded-lg px-3 py-2 focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button id="cancelGoalBtn" class="retro-btn mono text-xs font-extrabold px-3 py-2 rounded-lg bg-[#E2E8F0] text-[#1E1B4B]">cancel</button>
+          <button id="saveGoalBtn" class="retro-btn mono text-xs font-extrabold px-4 py-2 rounded-lg bg-[#10B981] text-white">save()</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RETRO TOAST -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] opacity-0 translate-y-2 transition-all duration-200 mono text-xs font-extrabold px-4 py-2.5 rounded-xl bg-[#FDE047] text-[#1E1B4B] border-2 border-[#1E1B4B] shadow-[4px_4px_0_#1E1B4B]"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'aarav_focus_ide_v2';
+      const COLORS = [
+        '#2563EB', '#DB2777', '#10B981', '#F97316',
+        '#7C3AED', '#06B6D4', '#E11D48', '#CA8A04'
+      ];
+
+      const RANKS = [
+        { minXp: 0,    lvl: 1, title: 'COMPILE_ROOKIE' },
+        { minXp: 150,  lvl: 2, title: 'SYNTAX_SPRINTER' },
+        { minXp: 400,  lvl: 3, title: 'MOMENTUM_DEV' },
+        { minXp: 800,  lvl: 4, title: 'DEEP_WORK_ARCHITECT' },
+        { minXp: 1400, lvl: 5, title: 'BOARD_SLAYER' },
+        { minXp: 2500, lvl: 6, title: 'AIR_1_CANDIDATE' },
+      ];
+
+      const REALITY_QUOTES = [
+        "AIR 1 isn't built on motivated days — it's built in the 20 minutes you wanted to quit.",
+        "Push-start is hard. Once you're rolling, stopping resets the hardest part back to zero.",
+        "You don't need to finish the whole chapter right now. Just finish the micro-step you wrote down.",
+        "Top rankers protect momentum like code in production. Don't break the build.",
+        "Even 5 more focused minutes turns a quit into a commit on your heatmap."
+      ];
+
+      const DEFAULT_STATE = {
+        activeClass: '10',
+        activeSideTab: 'queue',
+        selectedSubjectId: 'sub_math',
+        selectedNewColor: '#2563EB',
+        break45Mins: 2,
+        break90Mins: 5,
+        dailyGoalMins: 120,
+        xp: 0,
+        audioMode: 'off',
+        audioVolume: 0.35,
+        examDates: {
+          '10': '2027-02-15',
+          '11': '2028-03-01',
+          '12': '2029-02-15',
+        },
+        subjects: [
+          { id: 'sub_math', name: 'Maths', color: '#2563EB', classes: ['10', '11', '12'] },
+          { id: 'sub_sci',  name: 'Science', color: '#10B981', classes: ['10'] },
+          { id: 'sub_sst',  name: 'Social Sci', color: '#DB2777', classes: ['10'] },
+          { id: 'sub_ai',   name: 'AI (417)', color: '#06B6D4', classes: ['10'] },
+          { id: 'sub_eng',  name: 'English', color: '#CA8A04', classes: ['10', '11', '12'] },
+          { id: 'sub_guj',  name: 'Gujarati', color: '#E11D48', classes: ['10'] },
+          { id: 'sub_phy',  name: 'Physics', color: '#7C3AED', classes: ['11', '12'] },
+          { id: 'sub_chem', name: 'Chemistry', color: '#F97316', classes: ['11', '12'] },
+          { id: 'sub_cs',   name: 'CS / JEE', color: '#06B6D4', classes: ['11', '12'] },
+        ],
+        tasks: [
+          { id: 't1', classId: '10', subjectId: 'sub_math', title: 'Median cf edge-case drills (5 Qs)', done: false },
+          { id: 't2', classId: '10', subjectId: 'sub_sci', title: 'Revise ray diagram sign conventions', done: false },
+          { id: 't3', classId: '11', subjectId: 'sub_phy', title: 'Kinematics graphs practice', done: false },
+          { id: 't4', classId: '12', subjectId: 'sub_chem', title: 'Named reactions flashcards', done: false },
+        ],
+        chapters: [
+          { id: 'c10_1', classId: '10', subjectId: 'sub_math', title: 'Real Numbers', done: false },
+          { id: 'c10_2', classId: '10', subjectId: 'sub_math', title: 'Polynomials & Quadratics', done: false },
+          { id: 'c10_3', classId: '10', subjectId: 'sub_math', title: 'Statistics (Mean, Median, Mode)', done: false },
+          { id: 'c10_4', classId: '10', subjectId: 'sub_sci', title: 'Light: Reflection & Refraction', done: false },
+          { id: 'c10_5', classId: '10', subjectId: 'sub_sci', title: 'Chemical Reactions & Equations', done: false },
+          { id: 'c10_6', classId: '10', subjectId: 'sub_ai', title: 'NLP & Evaluation Metrics', done: false },
+          { id: 'c11_1', classId: '11', subjectId: 'sub_phy', title: 'Units, Dimensions & Errors', done: false },
+          { id: 'c11_2', classId: '11', subjectId: 'sub_phy', title: 'Laws of Motion', done: false },
+          { id: 'c11_3', classId: '11', subjectId: 'sub_math', title: 'Trigonometric Functions', done: false },
+          { id: 'c11_4', classId: '11', subjectId: 'sub_chem', title: 'Atomic Structure & Bonding', done: false },
+          { id: 'c12_1', classId: '12', subjectId: 'sub_phy', title: 'Electrostatics & Capacitance', done: false },
+          { id: 'c12_2', classId: '12', subjectId: 'sub_math', title: 'Calculus: Continuity & Integrals', done: false },
+          { id: 'c12_3', classId: '12', subjectId: 'sub_chem', title: 'Electrochemistry', done: false },
+        ],
+        logs: {},
+      };
+
+      function clone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('aarav_focus_ide_v1');
+          if (!raw) return clone(DEFAULT_STATE);
+          const parsed = JSON.parse(raw);
+          const merged = Object.assign(clone(DEFAULT_STATE), parsed);
+          merged.subjects = (merged.subjects || DEFAULT_STATE.subjects).map(s => ({
+            ...s,
+            classes: Array.isArray(s.classes) && s.classes.length ? s.classes : ['10', '11', '12']
+          }));
+          return merged;
+        } catch (e) {
+          return clone(DEFAULT_STATE);
+        }
+      }
+
+      let state = loadState();
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      const runtime = {
+        phase: 'IDLE',
+        ignitionLeft: 120,
+        focusSeconds: 0,
+        since45: 0,
+        since90: 0,
+        breakType: null,
+        breakTotal: 120,
+        breakLeft: 0,
+        resumeAfterBreak: false,
+        intervalId: null,
+        activeTaskLabel: '',
+        phaseBeforePause: 'FOCUS',
+      };
+
+      // --- WEB AUDIO SYNTHESIS ---
+      let audioCtx = null;
+      let ambientNode = null;
+      let ambientGain = null;
+
+      function ensureAudioCtx() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playChime(type = 'soft') {
+        const ctx = ensureAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const freqs = type === '45' ? [523.25, 659.25, 783.99]
+                    : type === '90' ? [440, 554.37, 659.25, 880]
+                    : type === 'ignite' ? [587.33, 880]
+                    : type === 'unlock' ? [659.25, 987.77]
+                    : [523.25, 659.25];
+
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type === '90' ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(f, now + idx * 0.1);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.1);
+          gain.gain.exponentialRampToValueAtTime(0.15, now + idx * 0.1 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.5);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.1);
+          osc.stop(now + idx * 0.1 + 0.55);
+        });
+      }
+
+      function stopAmbient() {
+        if (ambientNode) {
+          try { ambientNode.stop(); } catch (e) {}
+          try { ambientNode.disconnect(); } catch (e) {}
+          ambientNode = null;
+        }
+      }
+
+      function startAmbient(mode) {
+        stopAmbient();
+        if (mode === 'off') return;
+        const ctx = ensureAudioCtx();
+        if (!ctx) return;
+
+        const gain = ctx.createGain();
+        gain.gain.value = state.audioVolume * 0.35;
+        gain.connect(ctx.destination);
+        ambientGain = gain;
+
+        if (mode === 'hum') {
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = 110;
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          lfo.frequency.value = 0.25;
+          lfoGain.gain.value = 6;
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc.frequency);
+          osc.connect(gain);
+          osc.start();
+          lfo.start();
+          ambientNode = {
+            stop: () => { osc.stop(); lfo.stop(); },
+            disconnect: () => { osc.disconnect(); lfo.disconnect(); }
+          };
+          return;
+        }
+
+        const bufferSize = ctx.sampleRate * 2;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let lastOut = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          if (mode === 'brown') {
+            data[i] = (lastOut + 0.02 * white) / 1.02;
+            lastOut = data[i];
+            data[i] *= 3.0;
+          } else {
+            data[i] = white * 0.45;
+          }
+        }
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = mode === 'rain' ? 'bandpass' : 'lowpass';
+        filter.frequency.value = mode === 'rain' ? 950 : 320;
+        if (mode === 'rain') filter.Q.value = 0.7;
+
+        source.connect(filter);
+        filter.connect(gain);
+        source.start();
+        ambientNode = source;
+      }
+
+      // --- HELPERS ---
+      function todayKey(offsetDays = 0) {
+        const d = new Date();
+        d.setHours(12, 0, 0, 0);
+        d.setDate(d.getDate() + offsetDays);
+        return d.toISOString().slice(0, 10);
+      }
+
+      function nowStamp() {
+        const d = new Date();
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      }
+
+      function logConsole(msg) {
+        const el = document.getElementById('consoleLog');
+        if (el) el.textContent = `[${nowStamp()}] ${msg}`;
+      }
+
+      function fireConfetti() {
+        if (typeof window.confetti === 'function') {
+          window.confetti({ particleCount: 70, spread: 75, origin: { y: 0.65 }, colors: ['#FDE047', '#EC4899', '#2563EB', '#10B981', '#F97316', '#A855F7'] });
+        }
+      }
+
+      function formatMMSS(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      }
+
+      function formatHMS(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = s % 60;
+        if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+
+      function getClassSubjects() {
+        const list = state.subjects.filter(s => !s.classes || s.classes.includes(state.activeClass));
+        return list.length ? list : state.subjects;
+      }
+
+      function getSubject(id) {
+        return state.subjects.find(s => s.id === id) || getClassSubjects()[0] || { id: 'none', name: 'General', color: '#2563EB' };
+      }
+
+      function getRank(xp) {
+        let current = RANKS[0];
+        for (const r of RANKS) {
+          if (xp >= r.minXp) current = r;
+        }
+        return current;
+      }
+
+      function daysUntilExam() {
+        const targetStr = state.examDates[state.activeClass] || '2027-02-15';
+        const target = new Date(targetStr + 'T09:00:00');
+        const now = new Date();
+        return Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+      }
+
+      function computeStreak() {
+        let streak = 0;
+        let checkOffset = 0;
+        const tLog = state.logs[todayKey(0)];
+        if (!tLog || tLog.mins < 1) checkOffset = -1;
+        for (let i = 0; i < 365; i++) {
+          const k = todayKey(checkOffset - i);
+          if (state.logs[k] && state.logs[k].mins >= 1) streak++;
+          else break;
+        }
+        return streak;
+      }
+
+      function computeTotalCommits() {
+        return Object.values(state.logs).reduce((acc, v) => acc + (v.commits || 0), 0);
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('opacity-0', 'translate-y-2');
+        el.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          el.classList.remove('opacity-100', 'translate-y-0');
+        }, 2400);
+      }
+
+      function logCommitMinutes(addedMins, isSessionCommit = true) {
+        if (addedMins <= 0) return;
+        const k = todayKey(0);
+        if (!state.logs[k]) state.logs[k] = { mins: 0, commits: 0 };
+        state.logs[k].mins = Math.round((state.logs[k].mins + addedMins) * 10) / 10;
+        if (isSessionCommit) state.logs[k].commits += 1;
+        const gainedXp = Math.round(addedMins * 5);
+        state.xp = (state.xp || 0) + gainedXp;
+        saveState();
+        renderHeatmap();
+        renderHeaderStats();
+        logConsole(`git commit -m "focused ${Math.round(addedMins)}m" → +${gainedXp} XP`);
+      }
+
+      // --- TIMER ENGINE ---
+      function clearLoop() {
+        if (runtime.intervalId) {
+          clearInterval(runtime.intervalId);
+          runtime.intervalId = null;
+        }
+      }
+
+      function startLoop() {
+        clearLoop();
+        runtime.intervalId = setInterval(tick, 1000);
+      }
+
+      function updateDocumentTitle() {
+        if (runtime.phase === 'IGNITION') {
+          document.title = `[${formatMMSS(runtime.ignitionLeft)}] IGNITION — aarav.focus()`;
+        } else if (runtime.phase === 'FOCUS') {
+          document.title = `[${formatHMS(runtime.focusSeconds)}] FOCUS — aarav.focus()`;
+        } else if (runtime.phase === 'BREAK') {
+          document.title = `[${formatMMSS(runtime.breakLeft)}] BREAK — aarav.focus()`;
+        } else if (runtime.phase === 'PAUSED') {
+          document.title = `[PAUSED] — aarav.focus()`;
+        } else {
+          document.title = 'aarav.focus() — AIR 1 Retro OS';
+        }
+      }
+
+      function tick() {
+        if (runtime.phase === 'IGNITION') {
+          runtime.ignitionLeft -= 1;
+          if (runtime.ignitionLeft <= 0) {
+            playChime('ignite');
+            runtime.phase = 'FOCUS';
+            runtime.focusSeconds = 0;
+            runtime.since45 = 0;
+            runtime.since90 = 0;
+            state.xp = (state.xp || 0) + 15;
+            saveState();
+            renderHeaderStats();
+            showToast('Ignition complete (+15 XP) → FOCUS_MODE active!');
+            logConsole('ignition.complete() → +15 XP | auto_rolled_into(FOCUS)');
+          }
+          renderTimer();
+        } else if (runtime.phase === 'FOCUS') {
+          runtime.focusSeconds += 1;
+          runtime.since45 += 1;
+          runtime.since90 += 1;
+
+          if (runtime.focusSeconds % 60 === 0) {
+            state.xp = (state.xp || 0) + 5;
+            saveState();
+            renderHeaderStats();
+          }
+
+          if (runtime.since90 >= 5400) {
+            runtime.since90 = 0;
+            runtime.since45 = 0;
+            triggerBreak('90', true);
+            return;
+          }
+          if (runtime.since45 >= 2700) {
+            runtime.since45 = 0;
+            triggerBreak('45', true);
+            return;
+          }
+          renderTimer();
+        } else if (runtime.phase === 'BREAK') {
+          runtime.breakLeft -= 1;
+          if (runtime.breakLeft <= 0) {
+            runtime.breakLeft = 0;
+            playChime('unlock');
+            clearLoop();
+          }
+          renderBreakOverlay();
+        }
+        updateDocumentTitle();
+      }
+
+      function beginSession(withIgnition) {
+        const input = document.getElementById('microTaskInput');
+        const gateBox = document.getElementById('microGateBox');
+        const errMsg = document.getElementById('microErrorMsg');
+        const step = input.value.trim();
+
+        if (!step) {
+          errMsg.classList.remove('hidden');
+          gateBox.classList.add('shake');
+          input.focus();
+          setTimeout(() => gateBox.classList.remove('shake'), 400);
+          logConsole('SyntaxError: write 1 tiny firstStep before compiling session');
+          return;
+        }
+        errMsg.classList.add('hidden');
+
+        const sub = getSubject(state.selectedSubjectId);
+        runtime.activeTaskLabel = `[${sub.name}] ${step}`;
+
+        if (state.audioMode !== 'off') startAmbient(state.audioMode);
+        else ensureAudioCtx();
+
+        if (withIgnition) {
+          runtime.phase = 'IGNITION';
+          runtime.ignitionLeft = 120;
+          playChime('ignite');
+          showToast('2-min ignition started — just touch the work!');
+          logConsole(`ignite("${sub.name}: ${step}") → 120s warmup`);
+        } else {
+          runtime.phase = 'FOCUS';
+          runtime.focusSeconds = 0;
+          runtime.since45 = 0;
+          runtime.since90 = 0;
+          playChime('soft');
+          logConsole(`focus.start("${sub.name}: ${step}")`);
+        }
+        startLoop();
+        renderTimer();
+        updateDocumentTitle();
+      }
+
+      function togglePause() {
+        if (runtime.phase === 'FOCUS' || runtime.phase === 'IGNITION') {
+          runtime.phaseBeforePause = runtime.phase;
+          runtime.phase = 'PAUSED';
+          clearLoop();
+          stopAmbient();
+          renderTimer();
+          updateDocumentTitle();
+          logConsole('session.paused()');
+        } else if (runtime.phase === 'PAUSED') {
+          runtime.phase = runtime.phaseBeforePause;
+          if (state.audioMode !== 'off') startAmbient(state.audioMode);
+          startLoop();
+          renderTimer();
+          updateDocumentTitle();
+          logConsole('session.resumed()');
+        }
+      }
+
+      function triggerBreak(type, fromActiveSession) {
+        runtime.resumeAfterBreak = fromActiveSession;
+        runtime.phase = 'BREAK';
+        runtime.breakType = type;
+        const mins = type === '45'
+          ? Math.max(1, parseInt(state.break45Mins, 10) || 2)
+          : Math.max(1, parseInt(state.break90Mins, 10) || 5);
+        runtime.breakTotal = mins * 60;
+        runtime.breakLeft = mins * 60;
+
+        document.querySelectorAll('.standup-chk').forEach(c => { c.checked = false; });
+
+        clearLoop();
+        playChime(type);
+        startLoop();
+        renderBreakOverlay();
+        document.getElementById('breakOverlay').classList.remove('hidden');
+        renderTimer();
+        updateDocumentTitle();
+        logConsole(type === '45' ? 'trigger(chess_or_cube_45m) → strict_lock_in' : 'trigger(stand_up_90m) → strict_lock_in');
+      }
+
+      function finishBreak(forced = false) {
+        clearLoop();
+        document.getElementById('breakOverlay').classList.add('hidden');
+        if (!forced) {
+          fireConfetti();
+          state.xp = (state.xp || 0) + 20;
+          saveState();
+          renderHeaderStats();
+        }
+        if (runtime.resumeAfterBreak) {
+          runtime.phase = 'FOCUS';
+          startLoop();
+          showToast(forced ? 'break skipped — back to grind' : 'break complete (+20 XP) — back to grind!');
+          logConsole(forced ? 'break.force_skipped() → resumed FOCUS' : 'break.complete() → +20 XP | resumed FOCUS');
+        } else {
+          runtime.phase = 'IDLE';
+          showToast(forced ? 'preview closed' : 'break preview complete!');
+        }
+        runtime.breakType = null;
+        renderTimer();
+        updateDocumentTitle();
+      }
+
+      function openRealityModal() {
+        const days = daysUntilExam();
+        document.getElementById('modalCountdownBadge').textContent = `${days >= 0 ? days + 'd left' : 'exam mode'}`;
+        document.getElementById('modalSessionTime').textContent = formatHMS(runtime.focusSeconds);
+        document.getElementById('modalStreakVal').textContent = `${computeStreak()} days`;
+        const q = REALITY_QUOTES[Math.floor(Math.random() * REALITY_QUOTES.length)];
+        document.getElementById('realityQuote').textContent = q;
+        document.getElementById('realityModal').classList.remove('hidden');
+      }
+
+      function commitAndResetSession(recordCommit) {
+        clearLoop();
+        stopAmbient();
+        const mins = runtime.focusSeconds / 60;
+        if (recordCommit && mins >= 1) {
+          logCommitMinutes(Math.round(mins), true);
+          if (mins >= 25) fireConfetti();
+          showToast(`committed ${Math.round(mins)}m to heatmap!`);
+        } else if (recordCommit && runtime.focusSeconds > 0) {
+          showToast('session ended (under 1m not logged)');
+          logConsole('session.ended(<1m — no commit recorded)');
+        }
+        runtime.phase = 'IDLE';
+        runtime.focusSeconds = 0;
+        runtime.since45 = 0;
+        runtime.since90 = 0;
+        runtime.ignitionLeft = 120;
+        document.getElementById('realityModal').classList.add('hidden');
+        renderTimer();
+        updateDocumentTitle();
+      }
+
+      // --- RENDERERS ---
+      function renderHeaderStats() {
+        const days = daysUntilExam();
+        document.getElementById('headerCountdown').textContent = days >= 0 ? `${days}d to Class ${state.activeClass}` : `Exam Active`;
+        const streak = computeStreak();
+        document.getElementById('headerStreak').textContent = `${streak}d`;
+        document.getElementById('statStreak').textContent = `${streak}d`;
+        document.getElementById('statCommits').textContent = String(computeTotalCommits());
+
+        const tLog = state.logs[todayKey(0)];
+        const todayMins = tLog ? Math.round(tLog.mins) : 0;
+        const goalMins = state.dailyGoalMins || 120;
+        document.getElementById('statTodayMins').textContent = `${todayMins}m`;
+        document.getElementById('statGoalMins').textContent = `${goalMins}m`;
+        document.getElementById('dailyGoalBar').style.width = `${Math.min(100, Math.round((todayMins / goalMins) * 100))}%`;
+
+        const xp = state.xp || 0;
+        const rank = getRank(xp);
+        document.getElementById('rankLabel').textContent = `LVL ${rank.lvl} · ${rank.title}`;
+        document.getElementById('xpValue').textContent = `${xp} XP`;
+        document.getElementById('statusBarBranch').textContent = `branch: class-${state.activeClass}`;
+      }
+
+      function renderClassTabs() {
+        const activeColors = {
+          '10': 'bg-[#2563EB] text-white border-2 border-[#1E1B4B] shadow-[2px_2px_0_#1E1B4B]',
+          '11': 'bg-[#7C3AED] text-white border-2 border-[#1E1B4B] shadow-[2px_2px_0_#1E1B4B]',
+          '12': 'bg-[#EC4899] text-white border-2 border-[#1E1B4B] shadow-[2px_2px_0_#1E1B4B]',
+        };
+        document.querySelectorAll('.class-tab').forEach(btn => {
+          const active = btn.dataset.class === state.activeClass;
+          btn.className = active
+            ? `class-tab mono text-xs font-extrabold px-2.5 py-1 rounded-lg transition-all ${activeColors[btn.dataset.class]}`
+            : 'class-tab mono text-xs font-extrabold px-2.5 py-1 rounded-lg text-[#1E1B4B] hover:bg-[#FEF08A] transition-all';
+        });
+      }
+
+      function renderSubjectPills() {
+        const container = document.getElementById('activeSubjectPills');
+        const classSubs = getClassSubjects();
+        if (!classSubs.some(s => s.id === state.selectedSubjectId)) {
+          state.selectedSubjectId = classSubs[0].id;
+        }
+        container.innerHTML = '';
+        classSubs.forEach(sub => {
+          const isSelected = sub.id === state.selectedSubjectId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `mono text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border-2 border-[#1E1B4B] transition-all flex items-center gap-1.5 ${
+            isSelected ? 'text-white shadow-[2px_2px_0_#1E1B4B] -translate-y-0.5' : 'bg-[#FFFBEB] text-[#1E1B4B] hover:bg-[#FEF08A]'
+          }`;
+          if (isSelected) btn.style.background = sub.color;
+          btn.innerHTML = `<span class="w-2 h-2 rounded-full border border-[#1E1B4B]" style="background:${isSelected ? '#FDE047' : sub.color}"></span><span>${escapeHtml(sub.name)}</span>`;
+          btn.addEventListener('click', () => {
+            state.selectedSubjectId = sub.id;
+            saveState();
+            renderSubjectPills();
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      function renderTimer() {
+        const statusBadge = document.getElementById('statusBadge');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const modeCaption = document.getElementById('modeCaption');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const taskBanner = document.getElementById('activeTaskBanner');
+        const ignWrap = document.getElementById('ignitionProgressWrap');
+        const ignBar = document.getElementById('ignitionProgressBar');
+
+        const startIgn = document.getElementById('startIgnitionBtn');
+        const startDir = document.getElementById('startDirectBtn');
+        const pauseBtn = document.getElementById('pauseResumeBtn');
+        const endBtn = document.getElementById('endSessionBtn');
+
+        if (runtime.phase === 'IDLE') {
+          statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-extrabold bg-[#E0F2FE] text-[#1E1B4B] border-2 border-[#1E1B4B]';
+          statusDot.className = 'w-2 h-2 rounded-full bg-[#2563EB]';
+          statusText.textContent = 'IDLE';
+          modeCaption.textContent = 'READY_TO_COMPILE';
+          modeCaption.className = 'mono text-xs font-extrabold uppercase tracking-[0.2em] text-[#38BDF8]';
+          timerDisplay.textContent = '00:00';
+          timerDisplay.className = 'mono text-6xl sm:text-7xl lg:text-[5.25rem] font-extrabold tracking-tight tabular-nums text-[#A3E635] drop-shadow-[0_0_16px_rgba(163,230,53,0.45)] leading-none select-none';
+          taskBanner.classList.add('hidden');
+          ignWrap.classList.add('hidden');
+          startIgn.classList.remove('hidden');
+          startDir.classList.remove('hidden');
+          pauseBtn.classList.add('hidden');
+          endBtn.classList.add('hidden');
+        } else if (runtime.phase === 'IGNITION') {
+          statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-extrabold bg-[#FDBA74] text-[#1E1B4B] border-2 border-[#1E1B4B]';
+          statusDot.className = 'w-2 h-2 rounded-full bg-[#EA580C] dot-pulse';
+          statusText.textContent = 'IGNITION_2M';
+          modeCaption.textContent = 'PUSH_START_WARMUP → AUTO_ROLLS_INTO_FOCUS';
+          modeCaption.className = 'mono text-xs font-extrabold uppercase tracking-[0.15em] text-[#FDE047]';
+          timerDisplay.textContent = formatMMSS(runtime.ignitionLeft);
+          timerDisplay.className = 'mono text-6xl sm:text-7xl lg:text-[5.25rem] font-extrabold tracking-tight tabular-nums text-[#FB923C] drop-shadow-[0_0_18px_rgba(251,146,60,0.55)] leading-none select-none';
+          ignWrap.classList.remove('hidden');
+          ignBar.style.width = `${Math.min(100, ((120 - runtime.ignitionLeft) / 120) * 100)}%`;
+          taskBanner.textContent = runtime.activeTaskLabel;
+          taskBanner.classList.remove('hidden');
+          startIgn.classList.add('hidden');
+          startDir.classList.add('hidden');
+          pauseBtn.classList.remove('hidden');
+          pauseBtn.textContent = 'Pause';
+          endBtn.classList.remove('hidden');
+        } else if (runtime.phase === 'FOCUS') {
+          statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-extrabold bg-[#4ADE80] text-[#1E1B4B] border-2 border-[#1E1B4B]';
+          statusDot.className = 'w-2 h-2 rounded-full bg-[#065F46] dot-pulse';
+          statusText.textContent = 'ACTIVE';
+          modeCaption.textContent = 'DEEP_WORK_RUNNING';
+          modeCaption.className = 'mono text-xs font-extrabold uppercase tracking-[0.2em] text-[#4ADE80]';
+          timerDisplay.textContent = formatHMS(runtime.focusSeconds);
+          timerDisplay.className = 'mono text-6xl sm:text-7xl lg:text-[5.25rem] font-extrabold tracking-tight tabular-nums text-[#38BDF8] drop-shadow-[0_0_18px_rgba(56,189,248,0.55)] leading-none select-none';
+          ignWrap.classList.add('hidden');
+          taskBanner.textContent = runtime.activeTaskLabel;
+          taskBanner.classList.remove('hidden');
+          startIgn.classList.add('hidden');
+          startDir.classList.add('hidden');
+          pauseBtn.classList.remove('hidden');
+          pauseBtn.textContent = 'Pause';
+          endBtn.classList.remove('hidden');
+        } else if (runtime.phase === 'PAUSED') {
+          statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-extrabold bg-[#FDE047] text-[#1E1B4B] border-2 border-[#1E1B4B]';
+          statusDot.className = 'w-2 h-2 rounded-full bg-[#B45309]';
+          statusText.textContent = 'PAUSED';
+          modeCaption.textContent = 'SESSION_PAUSED';
+          modeCaption.className = 'mono text-xs font-extrabold uppercase tracking-[0.2em] text-[#FDE047]';
+          pauseBtn.textContent = 'Resume';
+        }
+
+        const rem45Left = Math.max(0, 2700 - runtime.since45);
+        document.getElementById('rem45Label').textContent = `${formatMMSS(rem45Left)} left`;
+        document.getElementById('rem45Bar').style.width = `${Math.min(100, (runtime.since45 / 2700) * 100)}%`;
+
+        const rem90Left = Math.max(0, 5400 - runtime.since90);
+        document.getElementById('rem90Label').textContent = `${formatMMSS(rem90Left)} left`;
+        document.getElementById('rem90Bar').style.width = `${Math.min(100, (runtime.since90 / 5400) * 100)}%`;
+      }
+
+      function renderBreakOverlay() {
+        const is45 = runtime.breakType === '45';
+        const overlay = document.getElementById('breakOverlay');
+        const winBar = document.getElementById('breakWindowBar');
+        const label = document.getElementById('breakCodeLabel');
+        const title = document.getElementById('breakTitle');
+        const desc = document.getElementById('breakDesc');
+        const timer = document.getElementById('breakTimerDisplay');
+        const bar = document.getElementById('breakProgressBar');
+        const chips = document.getElementById('chessCubeChips');
+        const checklist = document.getElementById('standupChecklist');
+        const btn = document.getElementById('doneBreakBtn');
+        const note = document.getElementById('breakLockNote');
+
+        const pct = runtime.breakTotal > 0 ? Math.min(100, ((runtime.breakTotal - runtime.breakLeft) / runtime.breakTotal) * 100) : 100;
+        bar.style.width = `${pct}%`;
+
+        const timerDone = runtime.breakLeft <= 0;
+        const checks = Array.from(document.querySelectorAll('.standup-chk'));
+        const allChecked = is45 || checks.every(c => c.checked);
+        const canUnlock = timerDone && allChecked;
+
+        if (is45) {
+          overlay.style.backgroundColor = 'rgba(249, 115, 22, 0.55)';
+          winBar.className = 'px-4 py-2.5 border-b-[3px] border-[#1E1B4B] flex items-center justify-between bg-gradient-to-r from-[#F97316] to-[#F59E0B]';
+          label.textContent = '♟ BREAK_45M: COGNITIVE_RESET.exe';
+          title.textContent = 'Play 1-Min Chess or Solve Your Cube';
+          desc.textContent = '45 minutes locked in! Reset your brain with one quick bullet game or a Rubik\'s cube solve, then snap right back in.';
+          bar.className = 'h-full retro-stripe-orange transition-all duration-300';
+          chips.classList.remove('hidden');
+          checklist.classList.add('hidden');
+          btn.className = 'retro-btn w-full mono text-sm font-extrabold py-3.5 rounded-xl text-white disabled:opacity-45 disabled:cursor-not-allowed bg-[#F97316]';
+        } else {
+          overlay.style.backgroundColor = 'rgba(124, 58, 237, 0.55)';
+          winBar.className = 'px-4 py-2.5 border-b-[3px] border-[#1E1B4B] flex items-center justify-between bg-gradient-to-r from-[#7C3AED] to-[#EC4899]';
+          label.textContent = '🧍 BREAK_90M: STAND_UP_SCREEN.exe';
+          title.textContent = 'Stand Up & Leave the Screen';
+          desc.textContent = '90 minutes done. Physically stand up, stretch, rest your eyes, and tick all 3 items to unlock.';
+          bar.className = 'h-full retro-stripe-purple transition-all duration-300';
+          chips.classList.add('hidden');
+          checklist.classList.remove('hidden');
+          btn.className = 'retro-btn w-full mono text-sm font-extrabold py-3.5 rounded-xl text-white disabled:opacity-45 disabled:cursor-not-allowed bg-[#7C3AED]';
+        }
+
+        timer.textContent = formatMMSS(runtime.breakLeft);
+        btn.disabled = !canUnlock;
+        if (canUnlock) {
+          btn.textContent = 'Done — Back to Grind (+20 XP)';
+          note.textContent = 'strict_lock_in: unlocked';
+        } else if (!timerDone) {
+          btn.textContent = `Locked — ${formatMMSS(runtime.breakLeft)} remaining`;
+          note.textContent = 'strict_lock_in: waiting_for_timer';
+        } else {
+          btn.textContent = 'Tick all 3 stand-up checks to unlock';
+          note.textContent = 'strict_lock_in: checklist_incomplete';
+        }
+      }
+
+      function renderHeatmap() {
+        const grid = document.getElementById('heatmapGrid');
+        const tooltip = document.getElementById('heatmapTooltip');
+        grid.innerHTML = '';
+
+        for (let i = 83; i >= 0; i--) {
+          const k = todayKey(-i);
+          const entry = state.logs[k] || { mins: 0, commits: 0 };
+          let level = 0;
+          if (entry.mins >= 120) level = 4;
+          else if (entry.mins >= 60) level = 3;
+          else if (entry.mins >= 25) level = 2;
+          else if (entry.mins >= 1) level = 1;
+
+          const cell = document.createElement('div');
+          cell.className = `heat-cell heat-${level} cursor-pointer`;
+          cell.setAttribute('aria-label', `${k}: ${entry.mins} mins`);
+          const inspect = () => {
+            tooltip.textContent = `${k} → ${Math.round(entry.mins)} mins · ${entry.commits} commit${entry.commits === 1 ? '' : 's'}`;
+          };
+          cell.addEventListener('mouseenter', inspect);
+          cell.addEventListener('click', inspect);
+          grid.appendChild(cell);
+        }
+      }
+
+      function renderSidebarTabs() {
+        const activeTabStyle = {
+          queue: 'bg-[#38BDF8] text-[#1E1B4B] border-2 border-[#1E1B4B] shadow-[2px_2px_0_#1E1B4B]',
+          syllabus: 'bg-[#4ADE80] text-[#1E1B4B] border-2 border-[#1E1B4B] shadow-[2px_2px_0_#1E1B4B]',
+          subjects: 'bg-[#C084FC] text-[#1E1B4B] border-2 border-[#1E1B4B] shadow-[2px_2px_0_#1E1B4B]',
+        };
+        document.querySelectorAll('.side-tab').forEach(btn => {
+          const active = btn.dataset.side === state.activeSideTab;
+          btn.className = active
+            ? `side-tab mono text-[11px] font-extrabold py-2 rounded-lg transition-all ${activeTabStyle[btn.dataset.side]}`
+            : 'side-tab mono text-[11px] font-extrabold py-2 rounded-lg text-[#831843] hover:bg-[#FBCFE8] transition-all';
+        });
+        document.getElementById('panelQueue').classList.toggle('hidden', state.activeSideTab !== 'queue');
+        document.getElementById('panelSyllabus').classList.toggle('hidden', state.activeSideTab !== 'syllabus');
+        document.getElementById('panelSubjects').classList.toggle('hidden', state.activeSideTab !== 'subjects');
+      }
+
+      function populateSubjectDropdowns() {
+        const classSubs = getClassSubjects();
+        const selects = [document.getElementById('newTaskSubject'), document.getElementById('newChapterSubject')];
+        selects.forEach(sel => {
+          const prev = sel.value;
+          sel.innerHTML = '';
+          classSubs.forEach(sub => {
+            const opt = document.createElement('option');
+            opt.value = sub.id;
+            opt.textContent = sub.name;
+            sel.appendChild(opt);
+          });
+          if (classSubs.some(s => s.id === prev)) sel.value = prev;
+        });
+      }
+
+      function renderTasks() {
+        const list = document.getElementById('taskList');
+        const filtered = state.tasks.filter(t => t.classId === state.activeClass);
+        list.innerHTML = '';
+        if (filtered.length === 0) {
+          list.innerHTML = `<div class="mono text-xs font-bold text-[#1D4ED8] text-center py-8">// queue.todo is empty for Class ${escapeHtml(state.activeClass)}</div>`;
+          return;
+        }
+        filtered.forEach(task => {
+          const sub = getSubject(task.subjectId);
+          const row = document.createElement('div');
+          row.className = `retro-box flex items-center gap-2.5 p-2.5 transition-all ${
+            task.done ? 'bg-[#E2E8F0] opacity-70' : 'bg-[#FFFBEB]'
+          }`;
+
+          const chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = task.done;
+          chk.className = 'w-4 h-4 accent-[#10B981] cursor-pointer shrink-0';
+          chk.addEventListener('change', () => {
+            task.done = chk.checked;
+            saveState();
+            renderTasks();
+          });
+
+          const body = document.createElement('div');
+          body.className = 'flex-1 min-w-0';
+          body.innerHTML = `
+            <div class="text-xs font-extrabold truncate ${task.done ? 'line-through text-slate-500' : 'text-[#1E1B4B]'}">${escapeHtml(task.title)}</div>
+            <div class="mono text-[10px] font-extrabold mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-white border border-[#1E1B4B]" style="background:${sub.color}">
+              ${escapeHtml(sub.name)}
+            </div>
+          `;
+
+          const playBtn = document.createElement('button');
+          playBtn.type = 'button';
+          playBtn.title = 'Load into Micro-Task Gate';
+          playBtn.className = 'retro-btn mono text-[11px] font-extrabold px-2 py-1 rounded-lg bg-[#FDE047] text-[#1E1B4B] shrink-0';
+          playBtn.textContent = '▶';
+          playBtn.addEventListener('click', () => {
+            document.getElementById('microTaskInput').value = task.title;
+            document.getElementById('microErrorMsg').classList.add('hidden');
+            state.selectedSubjectId = task.subjectId;
+            saveState();
+            renderSubjectPills();
+            showToast('loaded into firstStep!');
+            logConsole(`loaded("${task.title}") into Micro-Task Gate`);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = 'Delete task';
+          delBtn.className = 'mono text-sm font-extrabold text-rose-500 hover:text-rose-700 shrink-0 px-1';
+          delBtn.textContent = '×';
+          delBtn.addEventListener('click', () => {
+            state.tasks = state.tasks.filter(t => t.id !== task.id);
+            saveState();
+            renderTasks();
+          });
+
+          row.append(chk, body, playBtn, delBtn);
+          list.appendChild(row);
+        });
+      }
+
+      function renderSyllabus() {
+        const list = document.getElementById('chapterList');
+        const filtered = state.chapters.filter(c => c.classId === state.activeClass);
+        const doneCount = filtered.filter(c => c.done).length;
+        const pct = filtered.length ? Math.round((doneCount / filtered.length) * 100) : 0;
+
+        document.getElementById('syllabusClassLabel').textContent = `Class ${state.activeClass} (${doneCount}/${filtered.length})`;
+        document.getElementById('syllabusPctLabel').textContent = `${pct}%`;
+        document.getElementById('syllabusProgressBar').style.width = `${pct}%`;
+
+        list.innerHTML = '';
+        if (filtered.length === 0) {
+          list.innerHTML = `<div class="mono text-xs font-bold text-[#065F46] text-center py-8">// add chapters for Class ${escapeHtml(state.activeClass)}</div>`;
+          return;
+        }
+        filtered.forEach(ch => {
+          const sub = getSubject(ch.subjectId);
+          const row = document.createElement('div');
+          row.className = `retro-box flex items-center gap-2.5 p-2 transition-all ${
+            ch.done ? 'bg-[#A7F3D0]' : 'bg-[#FFFBEB]'
+          }`;
+
+          const chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = ch.done;
+          chk.className = 'w-4 h-4 accent-[#10B981] cursor-pointer shrink-0';
+          chk.addEventListener('change', () => {
+            ch.done = chk.checked;
+            saveState();
+            renderSyllabus();
+          });
+
+          const info = document.createElement('div');
+          info.className = 'flex-1 min-w-0';
+          info.innerHTML = `
+            <div class="text-xs font-extrabold truncate ${ch.done ? 'line-through text-[#065F46]' : 'text-[#1E1B4B]'}">${escapeHtml(ch.title)}</div>
+            <span class="mono text-[10px] font-extrabold px-1.5 py-0.5 rounded text-white border border-[#1E1B4B] inline-block mt-0.5" style="background:${sub.color}">${escapeHtml(sub.name)}</span>
+          `;
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'mono text-sm font-extrabold text-rose-500 hover:text-rose-700 px-1 shrink-0';
+          delBtn.textContent = '×';
+          delBtn.addEventListener('click', () => {
+            state.chapters = state.chapters.filter(c => c.id !== ch.id);
+            saveState();
+            renderSyllabus();
+          });
+
+          row.append(chk, info, delBtn);
+          list.appendChild(row);
+        });
+      }
+
+      function renderColorPicker() {
+        const container = document.getElementById('colorPalettePicker');
+        container.innerHTML = '';
+        COLORS.forEach(hex => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `w-5 h-5 rounded-full border-2 border-[#1E1B4B] transition-transform ${state.selectedNewColor === hex ? 'ring-2 ring-offset-1 ring-[#1E1B4B] scale-125' : 'hover:scale-110'}`;
+          btn.style.background = hex;
+          btn.title = hex;
+          btn.addEventListener('click', () => {
+            state.selectedNewColor = hex;
+            renderColorPicker();
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      function renderSubjectManager() {
+        const list = document.getElementById('subjectManagerList');
+        const classSubs = getClassSubjects();
+        list.innerHTML = '';
+        classSubs.forEach(sub => {
+          const row = document.createElement('div');
+          row.className = 'retro-box flex items-center justify-between gap-2 p-2.5 bg-[#FFFBEB]';
+          const left = document.createElement('div');
+          left.className = 'flex items-center gap-2.5 min-w-0';
+          left.innerHTML = `<span class="w-4 h-4 rounded-full border-2 border-[#1E1B4B] shrink-0" style="background:${sub.color}"></span><span class="mono text-xs font-extrabold text-[#1E1B4B] truncate">${escapeHtml(sub.name)}</span>`;
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'mono text-[11px] font-extrabold text-rose-600 hover:bg-[#FECDD3] px-2 py-0.5 rounded border border-[#1E1B4B] transition-colors';
+          delBtn.textContent = 'del';
+          delBtn.addEventListener('click', () => {
+            if (classSubs.length <= 1) {
+              showToast('keep at least 1 subject');
+              return;
+            }
+            if (sub.classes && sub.classes.length > 1) {
+              sub.classes = sub.classes.filter(c => c !== state.activeClass);
+            } else {
+              state.subjects = state.subjects.filter(s => s.id !== sub.id);
+            }
+            saveState();
+            renderAll();
+          });
+
+          row.append(left, delBtn);
+          list.appendChild(row);
+        });
+      }
+
+      function renderAudioButtons() {
+        document.querySelectorAll('.audio-btn').forEach(btn => {
+          const active = btn.dataset.audio === state.audioMode;
+          btn.className = active
+            ? 'audio-btn mono px-2 py-1 rounded-md font-extrabold bg-[#EC4899] text-white'
+            : 'audio-btn mono px-2 py-1 rounded-md font-extrabold text-[#1E1B4B] hover:bg-[#FDE047]';
+        });
+        document.getElementById('audioVolume').value = state.audioVolume;
+        document.getElementById('break45Select').value = String(state.break45Mins);
+        document.getElementById('break90Input').value = String(state.break90Mins);
+      }
+
+      function renderAll() {
+        renderHeaderStats();
+        renderClassTabs();
+        renderSubjectPills();
+        renderTimer();
+        renderHeatmap();
+        renderSidebarTabs();
+        populateSubjectDropdowns();
+        renderTasks();
+        renderSyllabus();
+        renderColorPicker();
+        renderSubjectManager();
+        renderAudioButtons();
+      }
+
+      // --- WIRE EVENTS ---
+      document.querySelectorAll('.class-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeClass = btn.dataset.class;
+          saveState();
+          renderAll();
+          logConsole(`git checkout class-${state.activeClass}`);
+        });
+      });
+
+      document.querySelectorAll('.side-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeSideTab = btn.dataset.side;
+          saveState();
+          renderSidebarTabs();
+        });
+      });
+
+      document.querySelectorAll('.quick-fill-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const input = document.getElementById('microTaskInput');
+          input.value = btn.dataset.fill;
+          document.getElementById('microErrorMsg').classList.add('hidden');
+          input.focus();
+        });
+      });
+
+      document.getElementById('microTaskInput').addEventListener('input', () => {
+        document.getElementById('microErrorMsg').classList.add('hidden');
+      });
+
+      document.getElementById('startIgnitionBtn').addEventListener('click', () => beginSession(true));
+      document.getElementById('startDirectBtn').addEventListener('click', () => beginSession(false));
+      document.getElementById('pauseResumeBtn').addEventListener('click', togglePause);
+      document.getElementById('endSessionBtn').addEventListener('click', openRealityModal);
+
+      document.getElementById('preview45Btn').addEventListener('click', () => triggerBreak('45', runtime.phase === 'FOCUS'));
+      document.getElementById('preview90Btn').addEventListener('click', () => triggerBreak('90', runtime.phase === 'FOCUS'));
+      document.getElementById('doneBreakBtn').addEventListener('click', () => finishBreak(false));
+      document.getElementById('overrideBreakBtn').addEventListener('click', () => finishBreak(true));
+
+      document.querySelectorAll('.standup-chk').forEach(chk => {
+        chk.addEventListener('change', () => {
+          if (runtime.phase === 'BREAK') renderBreakOverlay();
+        });
+      });
+
+      document.getElementById('keepGoingBtn').addEventListener('click', () => {
+        document.getElementById('realityModal').classList.add('hidden');
+        showToast('AIR 1 mindset locked in. Keep pushing!');
+      });
+      document.getElementById('confirmQuitBtn').addEventListener('click', () => commitAndResetSession(true));
+
+      document.querySelectorAll('.audio-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.audioMode = btn.dataset.audio;
+          saveState();
+          renderAudioButtons();
+          startAmbient(state.audioMode);
+          showToast(state.audioMode === 'off' ? 'ambient audio off' : `ambient: ${state.audioMode}`);
+          logConsole(`audio.setMode("${state.audioMode}")`);
+        });
+      });
+      document.getElementById('audioVolume').addEventListener('input', (e) => {
+        state.audioVolume = parseFloat(e.target.value);
+        if (ambientGain) ambientGain.gain.value = state.audioVolume * 0.35;
+        saveState();
+      });
+      document.getElementById('testChimeBtn').addEventListener('click', () => {
+        playChime('45');
+        showToast('played break chime');
+      });
+
+      document.getElementById('break45Select').addEventListener('change', (e) => {
+        state.break45Mins = parseInt(e.target.value, 10) || 2;
+        saveState();
+        showToast(`45m break set to ${state.break45Mins}m`);
+      });
+      document.getElementById('break90Input').addEventListener('change', (e) => {
+        const val = Math.min(30, Math.max(1, parseInt(e.target.value, 10) || 5));
+        state.break90Mins = val;
+        e.target.value = val;
+        saveState();
+        showToast(`90m stand-up break set to ${val}m`);
+      });
+
+      document.getElementById('addTaskForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newTaskInput');
+        const title = input.value.trim();
+        if (!title) return;
+        state.tasks.unshift({
+          id: 't_' + Date.now(),
+          classId: state.activeClass,
+          subjectId: document.getElementById('newTaskSubject').value || getClassSubjects()[0].id,
+          title,
+          done: false,
+        });
+        input.value = '';
+        saveState();
+        renderTasks();
+        logConsole(`queue.push("${title}")`);
+      });
+
+      document.getElementById('addChapterForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newChapterInput');
+        const title = input.value.trim();
+        if (!title) return;
+        state.chapters.push({
+          id: 'c_' + Date.now(),
+          classId: state.activeClass,
+          subjectId: document.getElementById('newChapterSubject').value || getClassSubjects()[0].id,
+          title,
+          done: false,
+        });
+        input.value = '';
+        saveState();
+        renderSyllabus();
+      });
+
+      document.getElementById('addSubjectForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newSubjectName');
+        const name = input.value.trim();
+        if (!name) return;
+        state.subjects.push({
+          id: 'sub_' + Date.now(),
+          name,
+          color: state.selectedNewColor,
+          classes: [state.activeClass],
+        });
+        input.value = '';
+        saveState();
+        renderAll();
+        showToast(`added subject: ${name}`);
+      });
+
+      document.getElementById('editExamDateBtn').addEventListener('click', () => {
+        document.getElementById('examDateLabel').textContent = `Target Exam Date (Class ${state.activeClass})`;
+        document.getElementById('examDateInput').value = state.examDates[state.activeClass] || '2027-02-15';
+        document.getElementById('examDateModal').classList.remove('hidden');
+      });
+      document.getElementById('cancelExamDateBtn').addEventListener('click', () => {
+        document.getElementById('examDateModal').classList.add('hidden');
+      });
+      document.getElementById('saveExamDateBtn').addEventListener('click', () => {
+        const val = document.getElementById('examDateInput').value;
+        if (val) {
+          state.examDates[state.activeClass] = val;
+          saveState();
+          renderHeaderStats();
+          showToast(`Class ${state.activeClass} exam date updated`);
+        }
+        document.getElementById('examDateModal').classList.add('hidden');
+      });
+
+      document.getElementById('editGoalBtn').addEventListener('click', () => {
+        document.getElementById('goalMinsInput').value = String(state.dailyGoalMins || 120);
+        document.getElementById('goalModal').classList.remove('hidden');
+      });
+      document.getElementById('cancelGoalBtn').addEventListener('click', () => {
+        document.getElementById('goalModal').classList.add('hidden');
+      });
+      document.getElementById('saveGoalBtn').addEventListener('click', () => {
+        const val = Math.min(720, Math.max(15, parseInt(document.getElementById('goalMinsInput').value, 10) || 120));
+        state.dailyGoalMins = val;
+        saveState();
+        renderHeaderStats();
+        document.getElementById('goalModal').classList.add('hidden');
+        showToast(`daily goal set to ${val}m`);
+      });
+
+      document.getElementById('exportBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `aarav-focus-backup-${todayKey(0)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('backup exported as JSON');
+      });
+
+      document.getElementById('importFileInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!parsed || typeof parsed !== 'object') throw new Error('Invalid');
+            state = Object.assign(clone(DEFAULT_STATE), parsed);
+            saveState();
+            renderAll();
+            showToast('backup restored successfully!');
+          } catch (err) {
+            showToast('invalid JSON backup file');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (e.code === 'Space' && (runtime.phase === 'FOCUS' || runtime.phase === 'IGNITION' || runtime.phase === 'PAUSED')) {
+          e.preventDefault();
+          togglePause();
+        } else if (e.key === 'Escape') {
+          document.getElementById('realityModal').classList.add('hidden');
+          document.getElementById('examDateModal').classList.add('hidden');
+          document.getElementById('goalModal').classList.add('hidden');
+        }
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
